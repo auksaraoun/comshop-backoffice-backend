@@ -70,6 +70,11 @@ class ProductTypeTest extends TestCase
             'name' => 'Motherboard',
             'admin_id' => $this->authUser->id,
         ]);
+
+        $this->assertDatabaseCount('blueprint_product_attr_groups', 1);
+        $this->assertDatabaseHas('blueprint_product_attr_groups', [
+            'product_type_id' => $response->json('data.id'),
+        ]);
     }
 
     // ทดสอบ store validation fail

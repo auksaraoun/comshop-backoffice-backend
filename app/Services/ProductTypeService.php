@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ProductType;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class ProductTypeService
 {
@@ -35,10 +36,16 @@ class ProductTypeService
 
     public function storeProductType(array $data, int $admin_id): ProductType
     {
-        return ProductType::create([
-            'name' => $data['name'],
-            'admin_id' => $admin_id,
-        ]);
+        return DB::transaction(function () use ($data, $admin_id) {
+            $productType = ProductType::create([
+                'name' => $data['name'],
+                'admin_id' => $admin_id,
+            ]);
+
+            $productType->blueprintProductAttrGroup()->create();
+
+            return $productType;
+        });
     }
 
     public function updateProductType(array $data, ProductType $productType): ProductType
