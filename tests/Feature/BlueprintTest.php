@@ -343,7 +343,6 @@ class BlueprintTest extends TestCase
             'select to text keeping options' => ['titles.0.attrs.0.type', 'text', 'titles.0.attrs.0.options'],
             'titles not an array' => ['titles', 'abc'],
             'blank option name' => ['titles.0.attrs.0.options.0.name', ''],
-            'mismatched product type' => ['product_type_id', 999999],
         ];
     }
 

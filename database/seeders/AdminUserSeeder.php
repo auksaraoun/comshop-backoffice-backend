@@ -25,6 +25,6 @@ class AdminUserSeeder extends Seeder
             ]
         );
 
-        AdminUser::factory(1000)->create();
+        AdminUser::factory(100)->create();
     }
 }
