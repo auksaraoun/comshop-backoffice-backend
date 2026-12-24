@@ -1,4 +1,4 @@
-![tests](https://github.com/ชื่อผู้ใช้/ชื่อrepo/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/auksaraoun/comshop-backoffice-backend/actions/workflows/tests.yml/badge.svg)
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
