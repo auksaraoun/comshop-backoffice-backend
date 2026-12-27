@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AdminUser;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -17,6 +18,7 @@ class BrandFactory extends Factory
                 'Samsung', 'Western Digital', 'Seagate', 'Kingston', 'G.Skill',
                 'Noctua', 'be quiet!', 'Fractal Design', 'NZXT', 'Cooler Master',
             ]),
+            'admin_id' => AdminUser::factory(),
         ];
     }
 }
