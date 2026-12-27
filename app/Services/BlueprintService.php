@@ -14,12 +14,28 @@ class BlueprintService
 {
     private const RELATIONS = ['productType', 'titles.attrs.options'];
 
-    public function getBlueprints(int $per_page): LengthAwarePaginator
+    public function getBlueprints(string $search, int $per_page, ?string $sort_by = null, ?string $sort_order = null): LengthAwarePaginator
     {
-        return BlueprintProductAttrGroup::with(self::RELATIONS)
-            ->whereHas('productType')
-            ->orderBy('id', 'asc')
-            ->paginate($per_page);
+
+        $query = BlueprintProductAttrGroup::select('blueprint_product_attr_groups.*','product_types.name as product_type_name')
+                                        ->join('product_types','product_types.id', 'blueprint_product_attr_groups.product_type_id');
+
+        if ($search) {
+            $query->where(function ($query) use ($search) {
+                $query->where('name', 'ILIKE', '%' . $search . '%');
+                $query->orWhere('username', 'ILIKE', '%' . $search . '%');
+                $query->orWhere('email', 'ILIKE', '%' . $search . '%');
+            });
+        }
+
+        if ($sort_order && $sort_by) {
+            $query->orderBy($sort_by, $sort_order);
+        } else {
+            $query->orderBy('id', 'asc');
+        }
+        $query = $query->with(self::RELATIONS);
+        $paginator = $query->paginate($per_page);
+        return $paginator;
     }
 
     public function getBlueprint(BlueprintProductAttrGroup $group): BlueprintProductAttrGroup

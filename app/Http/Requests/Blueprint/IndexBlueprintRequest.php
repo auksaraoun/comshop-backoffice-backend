@@ -22,8 +22,11 @@ class IndexBlueprintRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'page' => 'nullable|integer|min:1',
-            'per_page' => 'nullable|integer|min:1',
+            'search' => 'nullable|max:255',
+            'page' => 'nullable|numeric|min:1',
+            'per_page' => 'nullable|numeric|min:1',
+            'sort_by' => 'nullable|in:product_type_name,id',
+            'sort_order' => 'nullable|in:asc,desc',
         ];
     }
 }

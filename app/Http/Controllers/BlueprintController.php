@@ -23,9 +23,11 @@ class BlueprintController extends Controller
     public function index(IndexBlueprintRequest $request): JsonResponse
     {
         $validate = $request->validated();
+        $search = $validate['search'] ?? '';
         $per_page = $validate['per_page'] ?? 30;
-        $blueprints = $this->blueprintService->getBlueprints($per_page);
-
+        $sort_by = $validate['sort_by'] ?? null;
+        $sort_order = $validate['sort_order'] ?? null;
+        $blueprints = $this->blueprintService->getBlueprints($search, $per_page, $sort_by, $sort_order);
         return $this->response->success(
             BlueprintResource::collection($blueprints),
             'Fetch Blueprints success',
