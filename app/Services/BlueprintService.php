@@ -18,14 +18,11 @@ class BlueprintService
     {
 
         $query = BlueprintProductAttrGroup::select('blueprint_product_attr_groups.*','product_types.name as product_type_name')
-                                        ->join('product_types','product_types.id', 'blueprint_product_attr_groups.product_type_id');
+                                        ->join('product_types','product_types.id', 'blueprint_product_attr_groups.product_type_id')
+                                        ->whereNull('product_types.deleted_at');
 
         if ($search) {
-            $query->where(function ($query) use ($search) {
-                $query->where('name', 'ILIKE', '%' . $search . '%');
-                $query->orWhere('username', 'ILIKE', '%' . $search . '%');
-                $query->orWhere('email', 'ILIKE', '%' . $search . '%');
-            });
+            $query->where('product_types.name', 'ILIKE', '%' . $search . '%');
         }
 
         if ($sort_order && $sort_by) {

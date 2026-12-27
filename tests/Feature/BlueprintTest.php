@@ -34,9 +34,9 @@ class BlueprintTest extends TestCase
     /**
      * One title with a select attr (Black, White) and a text attr.
      */
-    private function createBlueprint(): BlueprintProductAttrGroup
+    private function createBlueprint(?string $name = null): BlueprintProductAttrGroup
     {
-        $group = ProductType::factory()->create()->blueprintProductAttrGroup()->create();
+        $group = ProductType::factory()->create($name === null ? [] : ['name' => $name])->blueprintProductAttrGroup()->create();
         $title = $group->titles()->create(['name' => 'Product Details']);
         $color = $title->attrs()->create(['name' => 'Color', 'type' => 'select']);
         $color->options()->create(['name' => 'Black']);
@@ -93,8 +93,8 @@ class BlueprintTest extends TestCase
     // ทดสอบ index
     public function test_can_fetch_blueprints_of_active_product_types(): void
     {
-        $active = $this->createBlueprint();
-        $deleted = $this->createBlueprint();
+        $active = $this->createBlueprint('CPU');
+        $deleted = $this->createBlueprint('GPU');
         $deleted->productType->delete();
 
         $response = $this->getJson('/api/blueprints');
@@ -103,6 +103,8 @@ class BlueprintTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $active->id)
+            ->assertJsonPath('data.0.product_type_id', $active->product_type_id)
+            ->assertJsonPath('data.0.product_type_name', 'CPU')
             ->assertJsonPath('data.0.titles.0.attrs.0.options.0.name', 'Black')
             ->assertJsonPath('meta.total', 1)
             ->assertJsonStructure([
@@ -115,16 +117,168 @@ class BlueprintTest extends TestCase
             ]);
     }
 
+    // ทดสอบ index pagination
     public function test_can_paginate_blueprints(): void
     {
-        $this->createBlueprint();
-        $second = $this->createBlueprint();
+        $ids = [
+            $this->createBlueprint()->id,
+            $this->createBlueprint()->id,
+            $this->createBlueprint()->id,
+        ];
 
-        $this->getJson('/api/blueprints?per_page=1&page=2')
+        $firstPage = $this->getJson('/api/blueprints?per_page=2&page=1');
+
+        $firstPage->assertStatus(200)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.last_page', 2);
+        $this->assertSame(array_slice($ids, 0, 2), array_column($firstPage->json('data'), 'id'));
+
+        $lastPage = $this->getJson('/api/blueprints?per_page=2&page=2');
+
+        $lastPage->assertStatus(200)
+            ->assertJsonPath('meta.current_page', 2);
+        $this->assertSame(array_slice($ids, 2, 1), array_column($lastPage->json('data'), 'id'));
+    }
+
+    // ทดสอบ index จำนวนต่อหน้าเริ่มต้น
+    public function test_blueprints_are_paginated_by_30_by_default(): void
+    {
+        ProductType::factory()->count(31)->create(['admin_id' => $this->authUser->id])
+            ->each(fn ($productType) => $productType->blueprintProductAttrGroup()->create());
+
+        $this->getJson('/api/blueprints')
+            ->assertStatus(200)
+            ->assertJsonCount(30, 'data')
+            ->assertJsonPath('meta.per_page', 30)
+            ->assertJsonPath('meta.total', 31)
+            ->assertJsonPath('meta.last_page', 2);
+    }
+
+    // ทดสอบ index with search บางส่วนของชื่อ product type โดยไม่สนตัวพิมพ์เล็กใหญ่
+    public function test_can_search_blueprints_by_partial_product_type_name(): void
+    {
+        $this->createBlueprint('Motherboard');
+        $this->createBlueprint('CPU');
+        $this->createBlueprint('Keyboard');
+
+        $response = $this->getJson('/api/blueprints?search=BOARD');
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('meta.total', 2);
+        $this->assertSame(['Motherboard', 'Keyboard'], array_column($response->json('data'), 'product_type_name'));
+    }
+
+    // ทดสอบ index with search ไม่พบข้อมูล
+    public function test_search_without_match_returns_empty_list(): void
+    {
+        $this->createBlueprint('CPU');
+
+        $this->getJson('/api/blueprints?search=Monitor')
+            ->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data', [])
+            ->assertJsonPath('meta.total', 0);
+    }
+
+    // ทดสอบ index with search ต้องไม่เจอ product type ที่ลบแล้ว
+    public function test_search_excludes_deleted_product_types(): void
+    {
+        $active = $this->createBlueprint('CPU');
+        $deleted = $this->createBlueprint('CPU Cooler');
+        $deleted->productType->delete();
+
+        $this->getJson('/api/blueprints?search=CPU')
             ->assertStatus(200)
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $second->id)
+            ->assertJsonPath('data.0.id', $active->id)
+            ->assertJsonPath('meta.total', 1);
+    }
+
+    // ทดสอบ index sort
+    #[DataProvider('sortProvider')]
+    public function test_can_sort_blueprints(string $sort_by, array $expected): void
+    {
+        $this->createBlueprintsForSort();
+
+        $response = $this->getJson("/api/blueprints?sort_by={$sort_by}&sort_order=asc");
+
+        $response->assertStatus(200);
+        $this->assertSame($expected, array_column($response->json('data'), 'product_type_name'));
+
+        $response = $this->getJson("/api/blueprints?sort_by={$sort_by}&sort_order=desc");
+
+        $response->assertStatus(200);
+        $this->assertSame(array_reverse($expected), array_column($response->json('data'), 'product_type_name'));
+    }
+
+    // ลำดับที่คาดหวังแบบ asc ของแต่ละ column
+    public static function sortProvider(): array
+    {
+        return [
+            'id' => ['id', ['RAM', 'CPU', 'GPU']],
+            'product_type_name' => ['product_type_name', ['CPU', 'GPU', 'RAM']],
+        ];
+    }
+
+    // ทดสอบ index sort เริ่มต้น
+    public function test_blueprints_are_sorted_by_id_asc_by_default(): void
+    {
+        $this->createBlueprintsForSort();
+
+        $response = $this->getJson('/api/blueprints');
+
+        $response->assertStatus(200);
+        $this->assertSame(['RAM', 'CPU', 'GPU'], array_column($response->json('data'), 'product_type_name'));
+    }
+
+    // สร้างข้อมูลที่เรียงตาม id และตามชื่อแล้วได้ลำดับไม่ซ้ำกัน
+    private function createBlueprintsForSort(): void
+    {
+        $this->createBlueprint('RAM');
+        $this->createBlueprint('CPU');
+        $this->createBlueprint('GPU');
+    }
+
+    // ทดสอบ index ใช้ search, sort และ pagination ร่วมกัน
+    public function test_can_combine_search_sort_and_pagination(): void
+    {
+        $this->createBlueprint('CPU');
+        $this->createBlueprint('RAM');
+        $this->createBlueprint('GPU');
+
+        // รายการที่ตรงเรียงแบบ desc ได้ GPU, CPU
+        $this->getJson('/api/blueprints?search=pu&sort_by=product_type_name&sort_order=desc&per_page=1&page=2')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.product_type_name', 'CPU')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.last_page', 2);
+    }
+
+    // ทดสอบ index validation fail
+    #[DataProvider('invalidIndexQueryProvider')]
+    public function test_cannot_fetch_blueprints_with_invalid_query(string $field, string $value): void
+    {
+        $response = $this->getJson('/api/blueprints?'.http_build_query([$field => $value]));
+
+        $response->assertStatus(422)->assertJsonPath('success', false);
+        $this->assertSame([$field], array_keys($response->json('errors')));
+    }
+
+    public static function invalidIndexQueryProvider(): array
+    {
+        return [
+            'sort_by not allowed' => ['sort_by', 'name'],
+            'sort_order not allowed' => ['sort_order', 'invalid'],
+            'per_page below minimum' => ['per_page', '0'],
+            'per_page not numeric' => ['per_page', 'abc'],
+            'page below minimum' => ['page', '0'],
+            'search too long' => ['search', str_repeat('a', 256)],
+        ];
     }
 
     // ทดสอบ show
