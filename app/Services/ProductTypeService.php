@@ -43,6 +43,7 @@ class ProductTypeService
             ]);
 
             $productType->blueprintProductAttrGroup()->create();
+            $productType->filterGroup()->create();
 
             return $productType;
         });

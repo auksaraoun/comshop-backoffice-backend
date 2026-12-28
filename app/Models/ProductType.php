@@ -20,4 +20,9 @@ class ProductType extends Model
     {
         return $this->hasOne(BlueprintProductAttrGroup::class);
     }
+
+    public function filterGroup(): HasOne
+    {
+        return $this->hasOne(FilterGroup::class);
+    }
 }
