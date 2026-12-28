@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\AdminUser;
+use App\Models\FilterGroup;
 use App\Models\ProductType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProductTypeTest extends TestCase
@@ -70,6 +72,43 @@ class ProductTypeTest extends TestCase
             'name' => 'Motherboard',
             'admin_id' => $this->authUser->id,
         ]);
+
+        $this->assertDatabaseCount('blueprint_product_attr_groups', 1);
+        $this->assertDatabaseHas('blueprint_product_attr_groups', [
+            'product_type_id' => $response->json('data.id'),
+        ]);
+        $this->assertDatabaseCount('blueprint_product_attr_titles', 0);
+
+        $this->assertDatabaseCount('filter_groups', 1);
+        $this->assertDatabaseHas('filter_groups', [
+            'product_type_id' => $response->json('data.id'),
+        ]);
+        $this->assertDatabaseCount('filter_attrs', 0);
+    }
+
+    // ทดสอบ store ต้องไม่บันทึกอะไรเลยเมื่อสร้าง filter group ไม่สำเร็จ
+    public function test_nothing_is_saved_when_filter_group_creation_fails(): void
+    {
+        FilterGroup::creating(function () {
+            // ยืนยันว่า product type กับ blueprint ถูกเขียนไปแล้วก่อนจะพัง
+            $this->assertDatabaseCount('product_types', 1);
+            $this->assertDatabaseCount('blueprint_product_attr_groups', 1);
+
+            throw new RuntimeException('Filter group creation failed');
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->postJson('/api/product-types', ['name' => 'Motherboard']);
+            $this->fail('Expected the filter group creation to fail.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Filter group creation failed', $e->getMessage());
+        }
+
+        $this->assertDatabaseCount('product_types', 0);
+        $this->assertDatabaseCount('blueprint_product_attr_groups', 0);
+        $this->assertDatabaseCount('filter_groups', 0);
     }
 
     // ทดสอบ store validation fail

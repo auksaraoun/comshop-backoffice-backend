@@ -15,7 +15,7 @@ class ApiResponse
             'message' => $message,
         ];
 
-        if ($data->resource instanceof LengthAwarePaginator) {
+        if ($data && $data->resource instanceof LengthAwarePaginator) {
             $response['data'] = $data->items();
             $response['meta'] = [
                 'current_page' => $data->currentPage(),

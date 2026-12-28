@@ -10,7 +10,6 @@ return new class extends Migration
     {
         Schema::create('blueprint_product_attr_groups', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
             $table->foreignId('product_type_id')->constrained('product_types');
             $table->timestamps();
         });

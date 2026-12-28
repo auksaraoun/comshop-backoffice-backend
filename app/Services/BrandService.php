@@ -28,10 +28,11 @@ class BrandService
         return $paginator;
     }
 
-    public function storeBrand(array $data): Brand
+    public function storeBrand(array $data, int $admin_id): Brand
     {
         return Brand::create([
             'name' => $data['name'],
+            'admin_id' => $admin_id,
         ]);
     }
 

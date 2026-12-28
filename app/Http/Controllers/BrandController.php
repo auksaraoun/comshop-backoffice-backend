@@ -42,7 +42,7 @@ class BrandController extends Controller
     public function store(StoreBrandRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $brand = $this->brandService->storeBrand($data);
+        $brand = $this->brandService->storeBrand($data, $request->user()->id);
 
         return $this->response->success(
             new BrandResource($brand),
